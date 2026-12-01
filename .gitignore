@@ -1,0 +1,29 @@
+# Dépendances
+node_modules/
+vendor/
+
+# Builds
+/backend/public/build/
+/backend/public/hot/
+/frontend/.next/
+/frontend/out/
+/frontend/build/
+
+# Environnements
+.env
+.env.*
+!.env.example
+/frontend/.env.local
+/backend/.env
+
+# Logs et cache
+*.log
+.phpunit.result.cache
+/frontend/*.tsbuildinfo
+/frontend/next-env.d.ts
+
+# Outils / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

@@ -113,7 +113,8 @@ export default function AgendaPage() {
           return (
             <Card
               key={day}
-              className={`min-h-44 p-3 ${isToday ? "ring-2 ring-lid-iu/40" : ""}`}
+              className={`min-h-44 ${isToday ? "ring-2 ring-lid-iu/40" : ""}`}
+              style={{ padding: "0.75rem" }}
             >
               <div className="flex items-center justify-between">
                 <div>

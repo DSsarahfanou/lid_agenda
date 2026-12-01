@@ -346,6 +346,10 @@ class TaskService
 
         $values = $input['reminder_delays'];
 
+        if ($values === null) {
+            return [];
+        }
+
         if (is_string($values)) {
             $values = array_filter(array_map('trim', explode(',', $values)), fn ($value) => $value !== '');
         }

@@ -2,6 +2,7 @@
 
 import type {
   ButtonHTMLAttributes,
+  CSSProperties,
   InputHTMLAttributes,
   ReactNode,
   SelectHTMLAttributes,
@@ -43,11 +44,17 @@ export function Button({
 export function Card({
   children,
   className = "",
+  style,
 }: {
   children: ReactNode;
   className?: string;
+  style?: CSSProperties;
 }) {
-  return <div className={`lid-card p-5 ${className}`}>{children}</div>;
+  return (
+    <div className={`lid-card p-5 ${className}`} style={style}>
+      {children}
+    </div>
+  );
 }
 
 export function Field({

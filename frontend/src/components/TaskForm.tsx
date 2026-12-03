@@ -14,6 +14,7 @@ import {
   type TaskResult,
 } from "@/lib/types";
 import { Button, Field, Input, Modal, Select, Textarea } from "@/components/ui";
+import { IconClock, IconMapPin, IconSparkles } from "@/components/Icons";
 
 type Props = {
   open: boolean;
@@ -23,12 +24,14 @@ type Props = {
   goals: Goal[];
   settings?: Settings | null;
   defaultDate?: string;
+  defaultTime?: string;
 };
 
 type FormState = {
   title: string;
   date: string;
   time: string;
+  endTime: string;
   allDay: boolean;
   duration: string;
   quadrant: string;
@@ -53,11 +56,16 @@ type FormState = {
   scope: "one" | "following" | "all";
 };
 
-function initialState(task: Task | null | undefined, defaultDate?: string): FormState {
+function initialState(
+  task: Task | null | undefined,
+  defaultDate?: string,
+  defaultTime?: string,
+): FormState {
   return {
     title: task?.title ?? "",
     date: task?.date ?? defaultDate ?? "",
-    time: task?.time ?? "",
+    time: task?.time ?? defaultTime ?? "",
+    endTime: task?.end_time ?? "",
     allDay: task?.all_day ?? false,
     duration: task?.duration != null ? String(task.duration) : "",
     quadrant: task ? quadrantOf(task) : "IU",
@@ -69,10 +77,10 @@ function initialState(task: Task | null | undefined, defaultDate?: string): Form
     goalId: task?.goal_id ? String(task.goal_id) : "",
     deadline: task?.deadline ?? "",
     delegateTo: task?.delegate_to ?? "",
-    travel: task?.travel != null ? String(task.travel) : "",
-    supervision: task?.supervision != null ? String(task.supervision) : "",
+    travel: task?.travel ? String(task.travel) : "",
+    supervision: task?.supervision ? String(task.supervision) : "",
     marginMode: task?.margin_mode ?? "minutes",
-    marginValue: task?.margin_value != null ? String(task.margin_value) : "",
+    marginValue: task?.margin_value ? String(task.margin_value) : "",
     unplanned: task?.unplanned ?? false,
     fixed: task?.fixed ?? false,
     repeat: "none",
@@ -89,6 +97,37 @@ function numberOf(value: string): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+const QUADRANT_ACTIONS: Record<string, string> = {
+  IU: "Faire maintenant",
+  IpU: "Planifier",
+  pIU: "Déléguer",
+  pIpU: "Abandonner",
+};
+
+const REMINDER_PRESETS = [5, 10, 30, 60, 1440];
+
+function Section({
+  title,
+  children,
+  hint,
+}: {
+  title: string;
+  children: React.ReactNode;
+  hint?: string;
+}) {
+  return (
+    <section className="rounded-xl border border-lid-ink/8 bg-white/60 p-4">
+      <div className="mb-3 flex items-baseline justify-between gap-2">
+        <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-lid-muted">
+          {title}
+        </h3>
+        {hint ? <span className="text-[11px] text-lid-muted/80">{hint}</span> : null}
+      </div>
+      {children}
+    </section>
+  );
+}
+
 export function TaskForm({
   open,
   onClose,
@@ -97,25 +136,41 @@ export function TaskForm({
   goals,
   settings,
   defaultDate,
+  defaultTime,
 }: Props) {
-  const [form, setForm] = useState<FormState>(() => initialState(task, defaultDate));
+  const [form, setForm] = useState<FormState>(() =>
+    initialState(task, defaultDate, defaultTime),
+  );
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
     if (open) {
-      setForm(initialState(task, defaultDate));
+      setForm(initialState(task, defaultDate, defaultTime));
       setError(null);
     }
-  }, [open, task, defaultDate]);
+  }, [open, task, defaultDate, defaultTime]);
 
-  const remindersHint = useMemo(() => {
-    const list = settings?.default_delays ?? [];
-    return list.length ? `Par défaut : ${list.join(", ")} min` : undefined;
-  }, [settings]);
+  const reminderList = useMemo(
+    () =>
+      form.reminders
+        .split(/[,;\s]+/)
+        .map((value) => value.trim())
+        .filter(Boolean)
+        .map(Number)
+        .filter((value) => Number.isFinite(value) && value >= 0),
+    [form.reminders],
+  );
 
   function update<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((current) => ({ ...current, [key]: value }));
+  }
+
+  function toggleReminder(minutes: number) {
+    const next = reminderList.includes(minutes)
+      ? reminderList.filter((value) => value !== minutes)
+      : [...reminderList, minutes].sort((a, b) => a - b);
+    update("reminders", next.join(", "));
   }
 
   async function onSubmit(event: React.FormEvent) {
@@ -130,6 +185,7 @@ export function TaskForm({
       title: form.title,
       date: form.date || null,
       time: form.allDay ? null : form.time || null,
+      end_time: form.allDay ? null : form.endTime || null,
       all_day: form.allDay,
       duration: form.allDay ? null : numberOf(form.duration),
       important: quadrant.important,
@@ -148,12 +204,7 @@ export function TaskForm({
       margin_value: numberOf(form.marginValue) ?? 0,
       unplanned: form.unplanned,
       fixed: form.fixed,
-      reminder_delays: form.reminders
-        .split(/[,;\s]+/)
-        .map((value) => value.trim())
-        .filter(Boolean)
-        .map((value) => Number(value))
-        .filter((value) => Number.isFinite(value)),
+      reminder_delays: reminderList,
     };
 
     try {
@@ -192,10 +243,15 @@ export function TaskForm({
       open={open}
       onClose={onClose}
       title={task ? "Modifier l'activité" : "Nouvelle activité"}
+      description={
+        task
+          ? "Ajustez le créneau, le quadrant ou les rappels."
+          : "Quelques secondes suffisent pour poser une priorité."
+      }
       wide
     >
       <form onSubmit={onSubmit} className="flex flex-col gap-4">
-        <Field label="Titre">
+        <Field label="Titre de l'activité">
           <Input
             required
             autoFocus
@@ -203,215 +259,283 @@ export function TaskForm({
             placeholder="Ex. Rédiger la note de veille"
             value={form.title}
             onChange={(event) => update("title", event.target.value)}
+            className="h-11 text-[15px] font-medium"
           />
         </Field>
 
-        <div>
-          <span className="text-xs font-semibold uppercase tracking-wide text-black/50">
-            Quadrant LiD
-          </span>
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            {QUADRANTS.map((item) => (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => update("quadrant", item.key)}
-                className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-left text-xs font-medium transition-colors ${
-                  form.quadrant === item.key
-                    ? "border-transparent text-white"
-                    : "border-black/10 bg-white text-black/65 hover:border-black/25"
-                }`}
-                style={
-                  form.quadrant === item.key ? { backgroundColor: item.color } : undefined
+        <Section title="Classement LiD" hint="Une seule décision à la fois">
+          <div className="grid gap-2 sm:grid-cols-2">
+            {QUADRANTS.map((item) => {
+              const active = form.quadrant === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => update("quadrant", item.key)}
+                  aria-pressed={active}
+                  className={`flex items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left transition-all ${
+                    active
+                      ? "border-transparent text-white shadow-sm"
+                      : "border-lid-ink/10 bg-white text-lid-ink hover:border-lid-ink/25"
+                  }`}
+                  style={active ? { backgroundColor: item.color } : undefined}
+                >
+                  <span
+                    className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-[10px] font-bold"
+                    style={{
+                      backgroundColor: active ? "rgba(255,255,255,.18)" : `${item.color}14`,
+                      color: active ? "#fff" : item.color,
+                    }}
+                  >
+                    {item.key}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-xs font-semibold">
+                      {item.label}
+                    </span>
+                    <span
+                      className={`block text-[10px] ${
+                        active ? "text-white/70" : "text-lid-muted"
+                      }`}
+                    >
+                      {QUADRANT_ACTIONS[item.key]}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </Section>
+
+        <Section title="Créneau">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Date">
+              <Input
+                type="date"
+                value={form.date}
+                onChange={(event) => update("date", event.target.value)}
+              />
+            </Field>
+            <Field label="Durée (minutes)">
+              <Input
+                type="number"
+                min={1}
+                max={10080}
+                disabled={form.allDay}
+                placeholder="60"
+                value={form.duration}
+                onChange={(event) => update("duration", event.target.value)}
+              />
+            </Field>
+            <Field label="Début">
+              <Input
+                type="time"
+                value={form.time}
+                disabled={form.allDay}
+                onChange={(event) => update("time", event.target.value)}
+              />
+            </Field>
+            <Field label="Fin" hint="Facultatif">
+              <Input
+                type="time"
+                value={form.endTime}
+                disabled={form.allDay}
+                onChange={(event) => update("endTime", event.target.value)}
+              />
+            </Field>
+            <Field label="Échéance">
+              <Input
+                type="date"
+                value={form.deadline}
+                onChange={(event) => update("deadline", event.target.value)}
+              />
+            </Field>
+            <div className="flex flex-col justify-end gap-2 pb-1">
+              <label className="flex cursor-pointer items-center gap-2 text-sm text-lid-ink/75">
+                <input
+                  type="checkbox"
+                  checked={form.allDay}
+                  onChange={(event) => update("allDay", event.target.checked)}
+                />
+                Toute la journée
+              </label>
+              <label className="flex cursor-pointer items-center gap-2 text-sm text-lid-ink/75">
+                <input
+                  type="checkbox"
+                  checked={form.unplanned}
+                  onChange={(event) => update("unplanned", event.target.checked)}
+                />
+                Activité non planifiée
+              </label>
+            </div>
+          </div>
+        </Section>
+
+        <Section title="Détails">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Réalisation">
+              <Select
+                value={form.result}
+                onChange={(event) =>
+                  update("result", event.target.value as TaskResult)
                 }
               >
-                <span
-                  className="h-2 w-2 rounded-full"
-                  style={{
-                    backgroundColor:
-                      form.quadrant === item.key ? "white" : item.color,
-                  }}
+                {RESULTS.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Décision">
+              <Select
+                value={form.decision}
+                onChange={(event) =>
+                  update("decision", event.target.value as TaskDecision)
+                }
+              >
+                {DECISIONS.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Objectif lié">
+              <Select
+                value={form.goalId}
+                onChange={(event) => update("goalId", event.target.value)}
+              >
+                <option value="">Aucun objectif</option>
+                {goals.map((goal) => (
+                  <option key={goal.id} value={goal.id}>
+                    {goal.title}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Catégorie">
+              <Input
+                maxLength={100}
+                placeholder="Réunion, rédaction…"
+                value={form.category}
+                onChange={(event) => update("category", event.target.value)}
+              />
+            </Field>
+            <Field label="Lieu">
+              <div className="relative">
+                <IconMapPin
+                  size={15}
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-lid-muted"
                 />
-                <span className="truncate">{item.label}</span>
-              </button>
-            ))}
+                <Input
+                  maxLength={500}
+                  className="pl-9"
+                  placeholder="Bureau, visioconférence…"
+                  value={form.location}
+                  onChange={(event) => update("location", event.target.value)}
+                />
+              </div>
+            </Field>
+            <Field label="Délégué à">
+              <Input
+                maxLength={200}
+                placeholder="Nom de la personne"
+                value={form.delegateTo}
+                onChange={(event) => update("delegateTo", event.target.value)}
+              />
+            </Field>
           </div>
-        </div>
+        </Section>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Date">
-            <Input
-              type="date"
-              value={form.date}
-              onChange={(event) => update("date", event.target.value)}
-            />
-          </Field>
-          <Field label="Heure de début">
-            <Input
-              type="time"
-              value={form.time}
-              disabled={form.allDay}
-              onChange={(event) => update("time", event.target.value)}
-            />
-          </Field>
-          <Field label="Durée (minutes)">
-            <Input
-              type="number"
-              min={1}
-              max={10080}
-              disabled={form.allDay}
-              placeholder="60"
-              value={form.duration}
-              onChange={(event) => update("duration", event.target.value)}
-            />
-          </Field>
-          <Field label="Échéance">
-            <Input
-              type="date"
-              value={form.deadline}
-              onChange={(event) => update("deadline", event.target.value)}
-            />
-          </Field>
-        </div>
-
-        <label className="flex items-center gap-2 text-sm text-black/65">
-          <input
-            type="checkbox"
-            checked={form.allDay}
-            onChange={(event) => update("allDay", event.target.checked)}
-          />
-          Toute la journée
-        </label>
-
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Décision">
-            <Select
-              value={form.decision}
-              onChange={(event) =>
-                update("decision", event.target.value as TaskDecision)
-              }
+        <Section title="Temps et rappels" hint="Marges, trajets, supervision">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Field label="Marge">
+              <Input
+                type="number"
+                min={0}
+                step="0.5"
+                placeholder="0"
+                value={form.marginValue}
+                onChange={(event) => update("marginValue", event.target.value)}
+              />
+            </Field>
+            <Field label="Mode de marge">
+              <Select
+                value={form.marginMode}
+                onChange={(event) =>
+                  update("marginMode", event.target.value as "minutes" | "percent")
+                }
+              >
+                <option value="minutes">Minutes</option>
+                <option value="percent">Pourcentage</option>
+              </Select>
+            </Field>
+            <Field label="Trajet (min)">
+              <Input
+                type="number"
+                min={0}
+                placeholder="0"
+                value={form.travel}
+                onChange={(event) => update("travel", event.target.value)}
+              />
+            </Field>
+            <Field label="Supervision (min)">
+              <Input
+                type="number"
+                min={0}
+                placeholder="0"
+                value={form.supervision}
+                onChange={(event) => update("supervision", event.target.value)}
+              />
+            </Field>
+            <Field
+              label="Rappels"
+              className="sm:col-span-2"
+              hint="Minutes avant le début"
             >
-              {DECISIONS.map((item) => (
-                <option key={item.value} value={item.value}>
-                  {item.label}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Réalisation">
-            <Select
-              value={form.result}
-              onChange={(event) => update("result", event.target.value as TaskResult)}
-            >
-              {RESULTS.map((item) => (
-                <option key={item.value} value={item.value}>
-                  {item.label}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Objectif lié">
-            <Select
-              value={form.goalId}
-              onChange={(event) => update("goalId", event.target.value)}
-            >
-              <option value="">Aucun</option>
-              {goals.map((goal) => (
-                <option key={goal.id} value={goal.id}>
-                  {goal.title}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Catégorie">
-            <Input
-              maxLength={100}
-              placeholder="Réunion, rédaction…"
-              value={form.category}
-              onChange={(event) => update("category", event.target.value)}
-            />
-          </Field>
-          <Field label="Lieu">
-            <Input
-              maxLength={500}
-              value={form.location}
-              onChange={(event) => update("location", event.target.value)}
-            />
-          </Field>
-          <Field label="Délégué à">
-            <Input
-              maxLength={200}
-              value={form.delegateTo}
-              onChange={(event) => update("delegateTo", event.target.value)}
-            />
-          </Field>
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Marge">
-            <Input
-              type="number"
-              min={0}
-              step="0.5"
-              value={form.marginValue}
-              onChange={(event) => update("marginValue", event.target.value)}
-            />
-          </Field>
-          <Field label="Mode de marge">
-            <Select
-              value={form.marginMode}
-              onChange={(event) =>
-                update("marginMode", event.target.value as "minutes" | "percent")
-              }
-            >
-              <option value="minutes">Minutes</option>
-              <option value="percent">Pourcentage</option>
-            </Select>
-          </Field>
-          <Field label="Trajet (min)">
-            <Input
-              type="number"
-              min={0}
-              value={form.travel}
-              onChange={(event) => update("travel", event.target.value)}
-            />
-          </Field>
-          <Field label="Supervision (min)">
-            <Input
-              type="number"
-              min={0}
-              value={form.supervision}
-              onChange={(event) => update("supervision", event.target.value)}
-            />
-          </Field>
-          <Field label="Rappels (minutes)" hint={remindersHint} className="sm:col-span-2">
-            <Input
-              placeholder="10, 30"
-              value={form.reminders}
-              onChange={(event) => update("reminders", event.target.value)}
-            />
-          </Field>
-        </div>
+              <div className="flex flex-wrap gap-1.5">
+                {REMINDER_PRESETS.map((minutes) => {
+                  const active = reminderList.includes(minutes);
+                  return (
+                    <button
+                      key={minutes}
+                      type="button"
+                      onClick={() => toggleReminder(minutes)}
+                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                        active
+                          ? "border-lid-blue bg-lid-blue text-white"
+                          : "border-lid-ink/12 bg-white text-lid-muted hover:border-lid-blue/40 hover:text-lid-blue"
+                      }`}
+                    >
+                      <IconClock size={12} />
+                      {minutes >= 1440 ? "1 jour" : `${minutes} min`}
+                    </button>
+                  );
+                })}
+              </div>
+              <Input
+                className="mt-2"
+                placeholder="Autres délais : 15, 45, 120…"
+                value={form.reminders}
+                onChange={(event) => update("reminders", event.target.value)}
+              />
+            </Field>
+          </div>
+        </Section>
 
         <Field label="Notes">
           <Textarea
             rows={3}
             maxLength={20000}
+            placeholder="Contexte, points à préparer, lien utile…"
             value={form.notes}
             onChange={(event) => update("notes", event.target.value)}
           />
         </Field>
 
-        <div className="flex flex-wrap gap-4 text-sm text-black/65">
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={form.unplanned}
-              onChange={(event) => update("unplanned", event.target.checked)}
-            />
-            Non planifiée
-          </label>
-          <label className="flex items-center gap-2">
+        <div className="flex flex-wrap gap-5 rounded-xl border border-lid-ink/8 bg-white/60 px-4 py-3 text-sm text-lid-ink/75">
+          <label className="flex cursor-pointer items-center gap-2">
             <input
               type="checkbox"
               checked={form.fixed}
@@ -419,47 +543,52 @@ export function TaskForm({
             />
             Créneau fixe
           </label>
+          {settings?.reminders ? (
+            <span className="flex items-center gap-1.5 text-[11px] text-lid-muted">
+              <IconSparkles size={13} />
+              Rappels activés dans vos préférences
+            </span>
+          ) : null}
         </div>
 
         {!task ? (
-          <div className="grid gap-3 rounded-xl border border-black/10 bg-white/60 p-3 sm:grid-cols-3">
-            <Field label="Répétition">
-              <Select
-                value={form.repeat}
-                onChange={(event) =>
-                  update(
-                    "repeat",
-                    event.target.value as FormState["repeat"],
-                  )
-                }
-              >
-                <option value="none">Aucune</option>
-                <option value="daily">Tous les jours</option>
-                <option value="weekly">Toutes les semaines</option>
-                <option value="monthly">Tous les mois</option>
-              </Select>
-            </Field>
-            <Field label="Intervalle">
-              <Input
-                type="number"
-                min={1}
-                max={365}
-                disabled={form.repeat === "none"}
-                value={form.interval}
-                onChange={(event) => update("interval", event.target.value)}
-              />
-            </Field>
-            <Field label="Occurrences">
-              <Input
-                type="number"
-                min={1}
-                max={366}
-                disabled={form.repeat === "none"}
-                value={form.count}
-                onChange={(event) => update("count", event.target.value)}
-              />
-            </Field>
-          </div>
+          <Section title="Répétition" hint="Optionnel">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Field label="Fréquence">
+                <Select
+                  value={form.repeat}
+                  onChange={(event) =>
+                    update("repeat", event.target.value as FormState["repeat"])
+                  }
+                >
+                  <option value="none">Aucune</option>
+                  <option value="daily">Tous les jours</option>
+                  <option value="weekly">Toutes les semaines</option>
+                  <option value="monthly">Tous les mois</option>
+                </Select>
+              </Field>
+              <Field label="Intervalle">
+                <Input
+                  type="number"
+                  min={1}
+                  max={365}
+                  disabled={form.repeat === "none"}
+                  value={form.interval}
+                  onChange={(event) => update("interval", event.target.value)}
+                />
+              </Field>
+              <Field label="Occurrences">
+                <Input
+                  type="number"
+                  min={1}
+                  max={366}
+                  disabled={form.repeat === "none"}
+                  value={form.count}
+                  onChange={(event) => update("count", event.target.value)}
+                />
+              </Field>
+            </div>
+          </Section>
         ) : task.series_id ? (
           <Field label="Portée de la modification">
             <Select
@@ -468,7 +597,7 @@ export function TaskForm({
                 update("scope", event.target.value as FormState["scope"])
               }
             >
-              <option value="one">Cette occurrence</option>
+              <option value="one">Cette occurrence uniquement</option>
               <option value="following">Cette occurrence et les suivantes</option>
               <option value="all">Toute la série</option>
             </Select>
@@ -476,17 +605,20 @@ export function TaskForm({
         ) : null}
 
         {error ? (
-          <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          <p
+            role="alert"
+            className="rounded-lg border border-lid-red/20 bg-lid-red/[0.05] px-3 py-2 text-sm text-lid-red"
+          >
             {error}
           </p>
         ) : null}
 
-        <div className="flex justify-end gap-2">
+        <div className="sticky bottom-0 -mx-5 -mb-4 flex justify-end gap-2 border-t border-lid-ink/10 bg-lid-cream/95 px-5 py-3 backdrop-blur">
           <Button type="button" variant="secondary" onClick={onClose}>
             Annuler
           </Button>
-          <Button type="submit" disabled={pending}>
-            {pending ? "Enregistrement…" : task ? "Enregistrer" : "Créer"}
+          <Button type="submit" loading={pending}>
+            {task ? "Enregistrer les modifications" : "Créer l'activité"}
           </Button>
         </div>
       </form>

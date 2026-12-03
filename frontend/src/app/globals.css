@@ -1,51 +1,116 @@
 @import "tailwindcss";
 
 @theme {
-  --color-lid-iu: #b72e63;
-  --color-lid-ipu: #4672b9;
-  --color-lid-piu: #a66518;
-  --color-lid-pipu: #287d70;
-  --color-lid-ink: #1b1a17;
-  --color-lid-paper: #f7f4ee;
+  /* Identité LiD — bleu officiel du logo, papier et accents drapeau */
+  --color-lid-blue: #0a3a9a;
+  --color-lid-blue-dark: #062a72;
+  --color-lid-blue-soft: #e8f0fb;
+  --color-lid-cyan: #0e9fd8;
+  --color-lid-sky: #e6f4fb;
+  --color-lid-paper: #f7f4ec;
+  --color-lid-cream: #fcfaf5;
+  --color-lid-ink: #182338;
+  --color-lid-muted: #667085;
+  --color-lid-gray: #8e9199;
+  --color-lid-green: #178a53;
+  --color-lid-yellow: #d99a00;
+  --color-lid-red: #c62828;
+
+  /* Quadrants LiD */
+  --color-lid-iu: #c62828;
+  --color-lid-ipu: #0a3a9a;
+  --color-lid-piu: #b87d00;
+  --color-lid-pipu: #178a53;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-fraunces), Georgia, "Times New Roman", serif;
 }
 
 :root {
-  --background: #f7f4ee;
-  --foreground: #1b1a17;
+  --background: #f7f4ec;
+  --foreground: #182338;
+  --lid-line: color-mix(in srgb, #182338 10%, transparent);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 * {
-  border-color: color-mix(in srgb, var(--foreground) 12%, transparent);
+  border-color: var(--lid-line);
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  background:
-    radial-gradient(1200px 600px at 12% -10%, rgba(183, 46, 99, 0.08), transparent 60%),
-    radial-gradient(900px 500px at 100% 0%, rgba(40, 125, 112, 0.08), transparent 55%),
-    var(--background);
+  background-color: var(--background);
+  background-image:
+    radial-gradient(1100px 520px at 8% -12%, rgba(10, 58, 154, 0.08), transparent 60%),
+    radial-gradient(900px 460px at 102% -4%, rgba(14, 159, 216, 0.1), transparent 55%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.5), transparent 220px);
+  background-attachment: fixed;
   color: var(--foreground);
-  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
 ::selection {
-  background: rgba(183, 46, 99, 0.2);
+  background: rgba(10, 58, 154, 0.18);
 }
 
+h1,
+h2,
+h3,
+.lid-display {
+  font-family: var(--font-fraunces), Georgia, "Times New Roman", serif;
+  font-optical-sizing: auto;
+  letter-spacing: -0.015em;
+}
+
+/* Carte de base */
 .lid-card {
   border-radius: 1rem;
-  border: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent);
-  background: color-mix(in srgb, white 88%, transparent);
-  backdrop-filter: blur(6px);
-  box-shadow: 0 1px 2px rgba(27, 26, 23, 0.04);
+  border: 1px solid color-mix(in srgb, #182338 9%, transparent);
+  background: rgba(255, 255, 255, 0.86);
+  box-shadow:
+    0 1px 2px rgba(24, 35, 56, 0.04),
+    0 10px 30px -24px rgba(24, 35, 56, 0.35);
 }
 
+.lid-card-strong {
+  background: #fff;
+  box-shadow:
+    0 1px 2px rgba(24, 35, 56, 0.05),
+    0 18px 40px -28px rgba(24, 35, 56, 0.4);
+}
+
+/* Motif géométrique inspiré de la couverture de l'agenda papier */
+.lid-pattern {
+  background-color: #0a3a9a;
+  background-image:
+    radial-gradient(circle at 50% 50%, transparent 0 22px, rgba(255, 255, 255, 0.07) 23px, transparent 24px),
+    linear-gradient(45deg, rgba(255, 255, 255, 0.05) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.05) 75%),
+    linear-gradient(-45deg, rgba(255, 255, 255, 0.05) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.05) 75%);
+  background-size: 64px 64px, 64px 64px, 64px 64px;
+  background-position: 0 0, 0 0, 32px 32px;
+}
+
+.lid-rule {
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    #178a53 0 25%,
+    #f2c200 25% 50%,
+    #d92b2b 50% 75%,
+    #0e9fd8 75% 100%
+  );
+}
+
+/* Champs de formulaire */
 input,
 select,
 textarea {
@@ -55,14 +120,75 @@ textarea {
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  border-color: var(--color-lid-iu);
-  box-shadow: 0 0 0 3px rgba(183, 46, 99, 0.12);
+  border-color: #0a3a9a;
+  box-shadow: 0 0 0 3px rgba(10, 58, 154, 0.14);
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: #0a3a9a;
+}
+
+input[type="color"] {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+input[type="color"]::-webkit-color-swatch {
+  border: 0;
+  border-radius: 0.5rem;
+}
+
+/* Barres de défilement discrètes */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(24, 35, 56, 0.22) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(24, 35, 56, 0.18);
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 @keyframes lid-fade {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes lid-scale {
+  from {
+    opacity: 0;
+    transform: scale(0.98) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes lid-toast {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
   }
   to {
     opacity: 1;
@@ -71,5 +197,38 @@ textarea:focus-visible {
 }
 
 .lid-fade {
-  animation: lid-fade 180ms ease-out both;
+  animation: lid-fade 200ms ease-out both;
+}
+
+.lid-scale {
+  animation: lid-scale 180ms ease-out both;
+}
+
+.lid-toast {
+  animation: lid-toast 200ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lid-fade,
+  .lid-scale,
+  .lid-toast {
+    animation: none;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* Impression : agenda propre */
+@media print {
+  body {
+    background: #fff;
+  }
+  .lid-no-print {
+    display: none !important;
+  }
+  .lid-card {
+    box-shadow: none;
+    border-color: #ddd;
+  }
 }

@@ -87,3 +87,88 @@ export function monthLabel(iso: string): string {
   const date = new Date(`${iso}T12:00:00`);
   return date.toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
 }
+
+export function capitalize(value: string): string {
+  return value.length ? value[0].toUpperCase() + value.slice(1) : value;
+}
+
+export function startOfMonthISO(iso: string): string {
+  const date = new Date(`${iso}T12:00:00`);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-01`;
+}
+
+export function endOfMonthISO(iso: string): string {
+  const date = new Date(`${iso}T12:00:00`);
+  const end = new Date(date.getFullYear(), date.getMonth() + 1, 0, 12);
+  return `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, "0")}-${String(
+    end.getDate(),
+  ).padStart(2, "0")}`;
+}
+
+export function addMonthsISO(iso: string, months: number): string {
+  const date = new Date(`${iso}T12:00:00`);
+  const day = date.getDate();
+  const target = new Date(date.getFullYear(), date.getMonth() + months, 1, 12);
+  const lastDay = new Date(
+    target.getFullYear(),
+    target.getMonth() + 1,
+    0,
+    12,
+  ).getDate();
+  target.setDate(Math.min(day, lastDay));
+  return `${target.getFullYear()}-${String(target.getMonth() + 1).padStart(2, "0")}-${String(
+    target.getDate(),
+  ).padStart(2, "0")}`;
+}
+
+/** Grille de 6 semaines (42 jours) couvrant le mois de `anchor`. */
+export function monthGridISO(anchor: string, firstDay = 1): string[] {
+  const start = startOfWeekISO(startOfMonthISO(anchor), firstDay);
+  return Array.from({ length: 42 }, (_, index) => addDaysISO(start, index));
+}
+
+export function isSameMonth(iso: string, anchor: string): boolean {
+  return iso.slice(0, 7) === anchor.slice(0, 7);
+}
+
+export function formatMonth(iso: string): string {
+  return capitalize(monthLabel(iso));
+}
+
+export function formatDayNumber(iso: string): string {
+  return String(new Date(`${iso}T12:00:00`).getDate());
+}
+
+export function weekdayShort(iso: string): string {
+  return DAY_SHORT[new Date(`${iso}T12:00:00`).getDay()];
+}
+
+export function weekdayLong(iso: string): string {
+  return DAY_NAMES[new Date(`${iso}T12:00:00`).getDay()];
+}
+
+export function isWeekend(iso: string): boolean {
+  const day = new Date(`${iso}T12:00:00`).getDay();
+  return day === 0 || day === 6;
+}
+
+export function timeToMinutes(time: string | null): number | null {
+  if (!time) return null;
+  const [hours, minutes] = time.split(":").map(Number);
+  if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return null;
+  return hours * 60 + minutes;
+}
+
+export function minutesToTime(minutes: number): string {
+  const safe = Math.max(0, Math.min(24 * 60, Math.round(minutes)));
+  return `${String(Math.floor(safe / 60)).padStart(2, "0")}:${String(
+    safe % 60,
+  ).padStart(2, "0")}`;
+}
+
+export function relativeDayLabel(iso: string, today = todayISO()): string {
+  if (iso === today) return "Aujourd'hui";
+  if (iso === addDaysISO(today, 1)) return "Demain";
+  if (iso === addDaysISO(today, -1)) return "Hier";
+  return capitalize(formatDate(iso, true));
+}

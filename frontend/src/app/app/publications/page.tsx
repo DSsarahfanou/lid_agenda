@@ -9,22 +9,28 @@ import {
   Field,
   Input,
   Modal,
+  PageHeader,
   Select,
   Spinner,
   Textarea,
 } from "@/components/ui";
+import { useToast } from "@/components/Toast";
 import { api } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
 import type { Publication } from "@/lib/types";
+import { IconGlobe, IconPlus, IconSparkles } from "@/components/Icons";
 
-const STATUS: Record<Publication["status"], { label: string; color: string }> = {
-  submitted: { label: "En attente", color: "#a66518" },
-  published: { label: "Publiée", color: "#287d70" },
-  revision: { label: "À corriger", color: "#b72e63" },
-  rejected: { label: "Refusée", color: "#b3261e" },
+const STATUS: Record<
+  Publication["status"],
+  { label: string; color: string }
+> = {
+  submitted: { label: "En attente", color: "#b87d00" },
+  published: { label: "Publiée", color: "#178a53" },
+  revision: { label: "À corriger", color: "#0e9fd8" },
+  rejected: { label: "Refusée", color: "#c62828" },
 };
 
-const KINDS = [
+const KINDS: [string, string][] = [
   ["opportunity", "Opportunité"],
   ["training", "Formation"],
   ["meeting", "Rencontre"],
@@ -56,6 +62,7 @@ const EMPTY: Draft = {
 };
 
 export default function PublicationsPage() {
+  const toast = useToast();
   const [items, setItems] = useState<Publication[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -65,9 +72,9 @@ export default function PublicationsPage() {
   const [pending, setPending] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [reviewing, setReviewing] = useState<Publication | null>(null);
-  const [reviewStatus, setReviewStatus] = useState<"published" | "revision" | "rejected">(
-    "published",
-  );
+  const [reviewStatus, setReviewStatus] = useState<
+    "published" | "revision" | "rejected"
+  >("published");
   const [reviewNote, setReviewNote] = useState("");
   const [checked, setChecked] = useState(false);
   const [reviewError, setReviewError] = useState<string | null>(null);
@@ -88,6 +95,17 @@ export default function PublicationsPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const counts = useMemo(() => {
+    const map: Record<string, number> = {
+      submitted: 0,
+      published: 0,
+      revision: 0,
+      rejected: 0,
+    };
+    for (const item of items) map[item.status] += 1;
+    return map;
+  }, [items]);
 
   const visible = useMemo(
     () => (filter ? items.filter((item) => item.status === filter) : items),
@@ -112,6 +130,7 @@ export default function PublicationsPage() {
       });
       setDraft(EMPTY);
       setOpen(false);
+      toast.success("Publication proposée pour validation.");
       void load();
     } catch {
       setFormError("Enregistrement impossible. Vérifiez le titre et l'URL.");
@@ -143,6 +162,11 @@ export default function PublicationsPage() {
         }),
       });
       setReviewing(null);
+      toast.success(
+        reviewStatus === "published"
+          ? "Publication validée."
+          : "Décision enregistrée.",
+      );
       void load();
     } catch {
       setReviewError(
@@ -157,40 +181,78 @@ export default function PublicationsPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Publications</h1>
-          <p className="mt-1 text-sm text-black/50">
-            Opportunités vérifiées, formations et programmes utiles.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Select
-            className="w-44"
-            value={filter}
-            onChange={(event) => setFilter(event.target.value)}
-          >
-            <option value="">Tous les statuts</option>
-            {Object.entries(STATUS).map(([value, meta]) => (
-              <option key={value} value={value}>
-                {meta.label}
-              </option>
-            ))}
-          </Select>
-          <Button onClick={() => setOpen(true)}>+ Proposer</Button>
-        </div>
-      </header>
+      <PageHeader
+        eyebrow="Communauté"
+        title="Publications"
+        subtitle="Opportunités vérifiées, formations et programmes utiles à la communauté."
+        actions={
+          <Button onClick={() => setOpen(true)}>
+            <IconPlus size={16} />
+            Proposer
+          </Button>
+        }
+      />
 
-      {loading ? <Spinner /> : null}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {Object.entries(STATUS).map(([value, meta]) => (
+          <button
+            key={value}
+            type="button"
+            onClick={() => setFilter(filter === value ? "" : value)}
+            aria-pressed={filter === value}
+            className={`flex items-center justify-between gap-2 rounded-xl border bg-white/80 px-3 py-2.5 text-left transition-all ${
+              filter === value
+                ? "border-lid-blue/40 shadow-sm ring-1 ring-lid-blue/20"
+                : "border-lid-ink/8 hover:border-lid-ink/20"
+            }`}
+          >
+            <span className="min-w-0">
+              <span className="block truncate text-[11px] font-semibold uppercase tracking-[0.08em] text-lid-muted">
+                {meta.label}
+              </span>
+              <span
+                className="block font-display text-xl font-semibold tabular-nums"
+                style={{ color: meta.color }}
+              >
+                {counts[value]}
+              </span>
+            </span>
+            <span
+              className="h-2.5 w-2.5 shrink-0 rounded-full"
+              style={{ backgroundColor: meta.color }}
+            />
+          </button>
+        ))}
+      </div>
+
+      {loading ? <Spinner label="Chargement des publications…" /> : null}
       {error ? (
-        <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p
+          role="alert"
+          className="rounded-lg border border-lid-red/20 bg-lid-red/[0.05] px-3 py-2 text-sm text-lid-red"
+        >
           {error}
         </p>
       ) : null}
 
       {!loading && visible.length === 0 ? (
-        <EmptyState title="Aucune publication">
-          Proposez une opportunité à la communauté.
+        <EmptyState
+          icon="◎"
+          title={
+            filter
+              ? "Aucune publication dans ce statut"
+              : "Aucune publication pour le moment"
+          }
+          action={
+            <Button size="sm" onClick={() => setOpen(true)}>
+              <IconPlus size={14} />
+              Proposer une publication
+            </Button>
+          }
+        >
+          {filter
+            ? "Choisissez un autre filtre ou proposez une nouvelle ressource."
+            : "Partagez une opportunité vérifiée avec la communauté."}
         </EmptyState>
       ) : null}
 
@@ -198,39 +260,59 @@ export default function PublicationsPage() {
         {visible.map((item) => {
           const meta = STATUS[item.status];
           return (
-            <Card key={item.id} className="flex flex-col gap-2 p-4">
+            <Card
+              key={item.id}
+              className="flex flex-col gap-2.5 p-4"
+              style={{ borderLeft: `3px solid ${meta.color}` }}
+            >
               <div className="flex items-start justify-between gap-2">
                 <a
                   href={item.url}
                   target="_blank"
                   rel="noreferrer noopener"
-                  className="text-sm font-semibold hover:underline"
+                  className="min-w-0 text-sm font-semibold leading-snug hover:text-lid-blue hover:underline"
                 >
                   {item.title}
                 </a>
                 <Badge color={meta.color}>{meta.label}</Badge>
               </div>
               {item.summary ? (
-                <p className="line-clamp-3 text-xs text-black/55">{item.summary}</p>
+                <p className="line-clamp-3 text-xs leading-relaxed text-lid-muted">
+                  {item.summary}
+                </p>
               ) : null}
-              <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-black/45">
-                <span>{KINDS.find(([value]) => value === item.kind)?.[1] ?? item.kind}</span>
-                <span>{item.coverage === "international" ? "International" : "National"}</span>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-lid-muted">
+                <span className="inline-flex items-center gap-1 font-medium text-lid-ink/65">
+                  <IconGlobe size={11} />
+                  {KINDS.find(([value]) => value === item.kind)?.[1] ??
+                    item.kind}
+                </span>
+                <span>
+                  {item.coverage === "international"
+                    ? "International"
+                    : "National"}
+                </span>
                 {item.country ? <span>{item.country}</span> : null}
-                {item.deadline ? <span>Échéance {formatDate(item.deadline)}</span> : null}
+                {item.deadline ? (
+                  <span>Échéance {formatDate(item.deadline)}</span>
+                ) : null}
                 {item.published_at ? (
                   <span>Publiée le {formatDateTime(item.published_at)}</span>
                 ) : null}
               </div>
               {item.review_note ? (
-                <p className="rounded-lg bg-black/[0.04] px-2 py-1 text-xs text-black/55">
+                <p className="rounded-lg bg-lid-ink/[0.04] px-2.5 py-1.5 text-xs text-lid-muted">
                   Note de suivi : {item.review_note}
                 </p>
               ) : null}
               {item.status === "submitted" ? (
-                <div className="flex justify-end">
-                  <Button variant="secondary" size="sm" onClick={() => openReview(item)}>
-                    Traiter
+                <div className="mt-auto flex justify-end border-t border-lid-ink/5 pt-2">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => openReview(item)}
+                  >
+                    Traiter la proposition
                   </Button>
                 </div>
               ) : null}
@@ -239,30 +321,44 @@ export default function PublicationsPage() {
         })}
       </div>
 
-      <Modal open={open} onClose={() => setOpen(false)} title="Proposer une publication" wide>
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Proposer une publication"
+        description="Une opportunité utile, vérifiée avant d'être publiée."
+        wide
+      >
         <form onSubmit={create} className="flex flex-col gap-3">
           <Field label="Titre">
             <Input
               required
+              autoFocus
               maxLength={500}
+              placeholder="Ex. Appel à candidatures — programme d'incubation"
               value={draft.title}
-              onChange={(event) => setDraft({ ...draft, title: event.target.value })}
+              onChange={(event) =>
+                setDraft({ ...draft, title: event.target.value })
+              }
             />
           </Field>
-          <Field label="Lien">
+          <Field label="Lien" hint="Le lien sera vérifié avant publication.">
             <Input
               type="url"
               required
               placeholder="https://…"
               value={draft.url}
-              onChange={(event) => setDraft({ ...draft, url: event.target.value })}
+              onChange={(event) =>
+                setDraft({ ...draft, url: event.target.value })
+              }
             />
           </Field>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Type">
               <Select
                 value={draft.kind}
-                onChange={(event) => setDraft({ ...draft, kind: event.target.value })}
+                onChange={(event) =>
+                  setDraft({ ...draft, kind: event.target.value })
+                }
               >
                 {KINDS.map(([value, label]) => (
                   <option key={value} value={value}>
@@ -274,7 +370,9 @@ export default function PublicationsPage() {
             <Field label="Portée">
               <Select
                 value={draft.coverage}
-                onChange={(event) => setDraft({ ...draft, coverage: event.target.value })}
+                onChange={(event) =>
+                  setDraft({ ...draft, coverage: event.target.value })
+                }
               >
                 <option value="national">Nationale</option>
                 <option value="international">Internationale</option>
@@ -282,51 +380,73 @@ export default function PublicationsPage() {
             </Field>
             <Field label="Pays">
               <Input
+                placeholder="Bénin, Togo…"
                 value={draft.country}
-                onChange={(event) => setDraft({ ...draft, country: event.target.value })}
+                onChange={(event) =>
+                  setDraft({ ...draft, country: event.target.value })
+                }
               />
             </Field>
-            <Field label="Entité">
+            <Field label="Entité organisatrice">
               <Input
+                placeholder="Nom de l'organisation"
                 value={draft.entity}
-                onChange={(event) => setDraft({ ...draft, entity: event.target.value })}
+                onChange={(event) =>
+                  setDraft({ ...draft, entity: event.target.value })
+                }
               />
             </Field>
             <Field label="Date de l'événement">
               <Input
                 type="date"
                 value={draft.event_date}
-                onChange={(event) => setDraft({ ...draft, event_date: event.target.value })}
+                onChange={(event) =>
+                  setDraft({ ...draft, event_date: event.target.value })
+                }
               />
             </Field>
             <Field label="Date limite">
               <Input
                 type="date"
                 value={draft.deadline}
-                onChange={(event) => setDraft({ ...draft, deadline: event.target.value })}
+                onChange={(event) =>
+                  setDraft({ ...draft, deadline: event.target.value })
+                }
               />
             </Field>
           </div>
           <Field label="Résumé">
             <Textarea
               rows={3}
+              maxLength={5000}
+              placeholder="En quelques lignes : pour qui, pourquoi, comment participer…"
               value={draft.summary}
-              onChange={(event) => setDraft({ ...draft, summary: event.target.value })}
+              onChange={(event) =>
+                setDraft({ ...draft, summary: event.target.value })
+              }
             />
           </Field>
 
           {formError ? (
-            <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+            <p
+              role="alert"
+              className="rounded-lg border border-lid-red/20 bg-lid-red/[0.05] px-3 py-2 text-sm text-lid-red"
+            >
               {formError}
             </p>
           ) : null}
 
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setOpen(false)}
+            >
               Annuler
             </Button>
-            <Button type="submit" disabled={pending}>
-              {pending ? "Envoi…" : "Envoyer pour validation"}
+            <Button type="submit" loading={pending}>
+              <IconSparkles size={15} />
+              Envoyer pour validation
             </Button>
           </div>
         </form>
@@ -336,15 +456,17 @@ export default function PublicationsPage() {
         open={reviewing !== null}
         onClose={() => setReviewing(null)}
         title="Valider la publication"
+        description={reviewing?.title}
       >
         {reviewing ? (
           <form onSubmit={submitReview} className="flex flex-col gap-3">
-            <p className="text-sm text-black/55">{reviewing.title}</p>
             <Field label="Décision">
               <Select
                 value={reviewStatus}
                 onChange={(event) =>
-                  setReviewStatus(event.target.value as typeof reviewStatus)
+                  setReviewStatus(
+                    event.target.value as typeof reviewStatus,
+                  )
                 }
               >
                 <option value="published">Publier</option>
@@ -353,9 +475,10 @@ export default function PublicationsPage() {
               </Select>
             </Field>
             {reviewStatus === "published" ? (
-              <label className="flex items-center gap-2 text-sm text-black/65">
+              <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-lid-ink/8 bg-white/60 px-3 py-2.5 text-sm text-lid-ink/75">
                 <input
                   type="checkbox"
+                  className="mt-0.5"
                   checked={checked}
                   onChange={(event) => setChecked(event.target.checked)}
                 />
@@ -373,17 +496,24 @@ export default function PublicationsPage() {
             )}
 
             {reviewError ? (
-              <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+              <p
+                role="alert"
+                className="rounded-lg border border-lid-red/20 bg-lid-red/[0.05] px-3 py-2 text-sm text-lid-red"
+              >
                 {reviewError}
               </p>
             ) : null}
 
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="secondary" onClick={() => setReviewing(null)}>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setReviewing(null)}
+              >
                 Annuler
               </Button>
-              <Button type="submit" disabled={pending}>
-                {pending ? "Traitement…" : "Confirmer"}
+              <Button type="submit" loading={pending}>
+                Confirmer
               </Button>
             </div>
           </form>

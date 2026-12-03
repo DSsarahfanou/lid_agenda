@@ -9,24 +9,31 @@ cookie HTTP-only.
 
 ```
 .
-├── backend/    API Laravel 12 + Sanctum + Socialite (MySQL / MariaDB)
-└── frontend/   Next.js 16 (App Router) + React 19 + Tailwind 4 + TypeScript
+├── backend/    API Laravel 12 + Sanctum + Socialite (MySQL/MariaDB en local, PostgreSQL en production)
+├── frontend/   Next.js 16 (App Router) + React 19 + Tailwind 4 + TypeScript
+├── design/     Ressources graphiques sources (logo, couverture de l'agenda papier)
+├── render.yaml Blueprint Render (API Docker + PostgreSQL)
+└── README.md
 ```
 
 - **Authentification** : email + mot de passe, ou Google OAuth.
 - **Jeton** : token Sanctum renvoyé par l'API, stocké côté Next dans le cookie
-  `lid_token` (HTTP-only, SameSite=Lax). Aucun jeton n'est exposé au JavaScript
-  du navigateur.
+  `lid_token` (HTTP-only, SameSite=Lax, `Secure` en production). Aucun jeton
+  n'est exposé au JavaScript du navigateur.
 - **BFF** : `/api/auth/*` (connexion, inscription, déconnexion, Google) et
   `/api/proxy/[...path]` (relais authentifié vers `/api/v1/*`).
 - **Protection des pages** : `frontend/src/proxy.ts` redirige vers `/login` si le
   cookie est absent.
-- **Données** : MySQL/MariaDB, une ligne `user_settings` créée automatiquement à
-  l'inscription, sauvegardes versionnées (5 dernières conservées).
+- **Données** : une ligne `user_settings` créée automatiquement à l'inscription,
+  sauvegardes versionnées (5 dernières conservées).
+- **Notifications** : Web Push (VAPID) + service worker, planificateur Laravel
+  ou déclencheur externe pour les hébergements avec mise en veille.
 
 ## Fonctionnalités
 
-- Agenda hebdomadaire et liste d'activités avec filtres, recherche et corbeille.
+- Tableau de bord : priorités du jour, charge, quadrants, objectifs, alertes.
+- Agenda avec vues **jour**, **semaine** et **mois**, recherche, filtre par
+  quadrant, masquage des activités terminées, ajout direct par créneau.
 - Quatre quadrants LiD, décisions (exécuter, reporter, déléguer, abandonner) et
   réalisations (à faire, en cours, terminé, partiel, non fait).
 - Récurrence quotidienne / hebdomadaire / mensuelle, avec modification limitée à
@@ -42,15 +49,19 @@ cookie HTTP-only.
   refusée) et alertes.
 - Disponibilités détaillées par jour (plages disponibles / protégées).
 - Exports JSON, ICS (calendrier) et CSV, sauvegardes et restauration.
+- Notifications push : rappels d'activités, brief du matin, pensée du jour.
+- Interface responsive (ordinateur, tablette, smartphone), thème LiD et mode
+  impression de l'agenda.
 
 ## Prérequis
 
-- PHP 8.2+ avec les extensions `pdo_mysql`, `mbstring`, `openssl`, `fileinfo`.
+- PHP 8.2+ avec `pdo_mysql` (local) et/ou `pdo_pgsql` (production), `mbstring`,
+  `openssl`, `fileinfo`, `curl`.
 - Composer 2.
 - Node.js 20+ et npm.
-- MySQL 8 ou MariaDB 10.4+.
+- MySQL 8 / MariaDB 10.4+ en local, ou PostgreSQL 15+.
 
-## Installation
+## Installation locale
 
 ### 1. Backend
 
@@ -109,12 +120,58 @@ API_URL=http://127.0.0.1:8000
 
 L'application est disponible sur http://localhost:3000.
 
+## Notifications push
+
+### Générer les clés VAPID
+
+```bash
+cd backend
+php artisan lid:vapid-keys
+```
+
+Sur un poste Windows dont OpenSSL ne permet pas la génération, utilisez Node :
+
+```bash
+node -e "const c=require('crypto');const e=c.createECDH('prime256v1');e.generateKeys();const b=x=>Buffer.from(x).toString('base64url');console.log('VAPID_PUBLIC_KEY='+b(e.getPublicKey()));console.log('VAPID_PRIVATE_KEY='+b(e.getPrivateKey()));"
+```
+
+Ajoutez ensuite dans `backend/.env` :
+
+```env
+VAPID_PUBLIC_KEY=...
+VAPID_PRIVATE_KEY=...
+VAPID_SUBJECT=https://votre-api.example.com
+CRON_SECRET=une-chaine-aleatoire-longue
+```
+
+Ne commitez jamais la clé privée.
+
+### Envoi des rappels
+
+- **Local / serveur toujours actif** : `php artisan schedule:work` (ou une tâche
+  cron `* * * * * cd backend && php artisan schedule:run`). La commande
+  `lid:send-notifications` tourne chaque minute.
+- **Hébergement avec mise en veille** (offre gratuite Render) : configurez un
+  planificateur externe (cron-job.org, UptimeRobot…) sur :
+
+  ```
+  POST https://votre-api.example.com/api/v1/cron/notifications
+  X-Cron-Secret: <CRON_SECRET>
+  ```
+
+  Un appel par minute réveille le service et envoie les rappels dus.
+
+L'utilisateur active les notifications depuis **Réglages → Notifications**.
+Le navigateur doit autoriser les notifications ; HTTPS est requis (hors
+`localhost`).
+
 ## Google OAuth
 
 1. Dans Google Cloud Console, créez un identifiant OAuth 2.0 de type
    « Application Web ».
 2. Ajoutez l'URI de redirection autorisée :
-   `http://localhost:8000/api/v1/auth/google/callback`.
+   `http://localhost:8000/api/v1/auth/google/callback` en local, et
+   `https://votre-api.example.com/api/v1/auth/google/callback` en production.
 3. Renseignez `backend/.env` :
 
 ```env
@@ -132,6 +189,7 @@ Toutes les routes sont préfixées par `/api/v1`.
 
 | Méthode | Route | Description |
 | --- | --- | --- |
+| GET | `/health` | Vérification de santé |
 | POST | `/auth/register` | Inscription |
 | POST | `/auth/login` | Connexion (retourne un token) |
 | POST | `/auth/logout` | Révocation du token courant |
@@ -152,7 +210,9 @@ Toutes les routes sont préfixées par `/api/v1`.
 | GET / POST | `/publications` | Publications |
 | POST | `/publications/{publication}/review` | Validation |
 | GET | `/alerts` | Alertes |
+| GET | `/push/public-key` | Clé publique VAPID |
 | POST / DELETE | `/push/subscribe` | Abonnements notifications |
+| POST | `/cron/notifications` | Déclencheur externe (secret) |
 
 Authentification : en-tête `Authorization: Bearer <token>`.
 
@@ -161,17 +221,62 @@ Authentification : en-tête `Authorization: Bearer <token>`.
 ```bash
 cd backend
 php artisan test
+
+cd ../frontend
+npx tsc --noEmit
+npm run build
 ```
 
 Les tests couvrent l'authentification, la récurrence, les conflits de version,
 la restauration, l'isolation entre utilisateurs, le calcul de charge et les
 exports ICS.
 
-```bash
-cd frontend
-npx tsc --noEmit
-npm run build
-```
+## Déploiement en production
+
+### Backend sur Render (Docker + PostgreSQL)
+
+Le fichier `render.yaml` décrit la base PostgreSQL et le service web Docker.
+
+1. Poussez le dépôt sur GitHub.
+2. Dans Render : **New → Blueprint**, sélectionnez le dépôt.
+3. Renseignez les variables marquées `sync: false` :
+   `APP_URL`, `FRONTEND_URL`, `CORS_ALLOWED_ORIGINS`, `VAPID_SUBJECT`,
+   `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `CRON_SECRET`.
+4. Après le premier déploiement, remplacez `APP_URL` et `FRONTEND_URL` par les
+   URL réelles Render/Vercel, puis redéployez.
+5. Vérifiez `https://votre-api.onrender.com/api/v1/health`.
+
+Le conteneur exécute automatiquement `php artisan migrate --force` au démarrage
+(voir `backend/docker/entrypoint.sh`). Les seeders ne tournent que si
+`RUN_SEEDERS=true`.
+
+> L'offre gratuite Render met le service en veille. Pour des rappels fiables,
+> configurez le déclencheur externe décrit plus haut, ou utilisez une instance
+> toujours active.
+
+### Frontend sur Vercel
+
+1. Importez le dépôt dans Vercel et choisissez le dossier `frontend`.
+2. Ajoutez la variable d'environnement de production :
+
+   ```env
+   API_URL=https://votre-api.onrender.com
+   ```
+
+3. Déployez. Le cookie `lid_token` passe automatiquement en `Secure`.
+4. Mettez à jour `FRONTEND_URL` et `CORS_ALLOWED_ORIGINS` côté Render avec l'URL
+   Vercel, puis redéployez l'API.
+
+### Liste de contrôle
+
+- `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY` généré.
+- `DB_CONNECTION=pgsql` et `DB_URL` fournis par Render.
+- `CACHE_STORE=database`, `SESSION_DRIVER=database`, `QUEUE_CONNECTION=sync`.
+- HTTPS actif sur l'API et le frontend.
+- `CORS_ALLOWED_ORIGINS` limité aux domaines réels.
+- Clés VAPID et `CRON_SECRET` définies, jamais commitées.
+- Migrations exécutées, `/api/v1/health` répond `200`.
+- Rappels vérifiés avec `php artisan lid:send-notifications --dry-run`.
 
 ## Règles métier principales
 
@@ -186,9 +291,12 @@ npm run build
 - Chaque modification ou suppression d'activité enregistre un historique et une
   version de sauvegarde.
 
-## Production
+## Notes
 
-- Servez le backend derrière HTTPS et renseignez `APP_URL` / `FRONTEND_URL`.
-- Passez `APP_ENV=production` et `APP_DEBUG=false`.
-- Le cookie BFF passe automatiquement en `Secure` lorsque `NODE_ENV=production`.
-- Configurez un service de démarrage pour MariaDB/MySQL.
+- Les migrations sont compatibles MySQL/MariaDB et PostgreSQL ; les colonnes
+  `after()` sont ignorées par PostgreSQL.
+- Le planificateur interne (`php artisan schedule:work`) est lancé par
+  l'entrypoint Docker ; le déclencheur externe reste disponible pour les offres
+  avec mise en veille.
+- Les icônes de l'application sont générées par les conventions Next.js
+  (`frontend/src/app/icon.png` et `apple-icon.png`).

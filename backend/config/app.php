@@ -56,6 +56,9 @@ return [
 
     'frontend_url' => env('FRONTEND_URL', 'http://localhost:3000'),
 
+    // Secret partagé avec un planificateur externe (voir README).
+    'cron_secret' => env('CRON_SECRET', ''),
+
     /*
     |--------------------------------------------------------------------------
     | Application Timezone

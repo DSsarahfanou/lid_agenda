@@ -55,7 +55,7 @@ class UserSetting extends Model
             'start_hour' => 5,
             'end_hour' => 23,
             'font' => 100,
-            'colors' => ['#b72e63', '#4672b9', '#a66518', '#287d70'],
+            'colors' => ['#c62828', '#0a3a9a', '#b87d00', '#178a53'],
             'availability' => [null, null, null, null, null, null, null],
             'notifications' => false,
             'reminders' => true,

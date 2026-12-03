@@ -140,11 +140,11 @@ export interface AuthPayload {
   token?: string;
 }
 
-export const QUADRANTS: { key: Quadrant; important: boolean; urgent: boolean; label: string; color: string }[] = [
-  { key: "IU", important: true, urgent: true, label: "Important & urgent", color: "#b72e63" },
-  { key: "IpU", important: true, urgent: false, label: "Important, pas urgent", color: "#4672b9" },
-  { key: "pIU", important: false, urgent: true, label: "Urgent, pas important", color: "#a66518" },
-  { key: "pIpU", important: false, urgent: false, label: "Ni important ni urgent", color: "#287d70" },
+export const QUADRANTS: { key: Quadrant; important: boolean; urgent: boolean; label: string; short: string; action: string; color: string }[] = [
+  { key: "IU", important: true, urgent: true, label: "Important & urgent", short: "Faire", action: "Faire maintenant", color: "#c62828" },
+  { key: "IpU", important: true, urgent: false, label: "Important, pas urgent", short: "Planifier", action: "Planifier", color: "#0a3a9a" },
+  { key: "pIU", important: false, urgent: true, label: "Urgent, pas important", short: "Déléguer", action: "Déléguer", color: "#b87d00" },
+  { key: "pIpU", important: false, urgent: false, label: "Ni important ni urgent", short: "Abandonner", action: "Abandonner", color: "#178a53" },
 ];
 
 export function quadrantOf(task: Pick<Task, "important" | "urgent">): Quadrant {

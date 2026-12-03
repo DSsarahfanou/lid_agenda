@@ -1,74 +1,109 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
+import { LidLogo } from "@/components/Logo";
+
+const HIGHLIGHTS = [
+  {
+    title: "Quatre quadrants, une journée lisible",
+    text: "Important, urgent, à déléguer, à abandonner : décidez vite et bien.",
+  },
+  {
+    title: "Votre charge réelle, pas vos intentions",
+    text: "Marges, trajets et disponibilités sont intégrés au calcul.",
+  },
+  {
+    title: "Des objectifs reliés au quotidien",
+    text: "Suivez ce qui avance vraiment, du court au long terme.",
+  },
+];
 
 export function AuthLayout({
   title,
   subtitle,
   children,
   footer,
+  eyebrow,
 }: {
   title: string;
   subtitle: string;
   children: ReactNode;
   footer: ReactNode;
+  eyebrow?: string;
 }) {
   return (
-    <div className="flex flex-1 flex-col lg:flex-row">
-      <aside className="relative hidden flex-1 flex-col justify-between overflow-hidden bg-lid-ink p-10 text-white lg:flex">
+    <div className="flex min-h-screen flex-1 flex-col lg:flex-row">
+      <aside className="lid-pattern relative hidden flex-1 flex-col justify-between overflow-hidden p-10 text-white lg:flex xl:p-14">
         <div
-          className="absolute -right-24 -top-24 h-80 w-80 rounded-full opacity-40 blur-2xl"
-          style={{ background: "radial-gradient(circle, #b72e63, transparent 70%)" }}
-        />
-        <div
-          className="absolute -bottom-32 -left-16 h-96 w-96 rounded-full opacity-40 blur-2xl"
-          style={{ background: "radial-gradient(circle, #287d70, transparent 70%)" }}
+          className="pointer-events-none absolute inset-0 opacity-40"
+          style={{
+            background:
+              "radial-gradient(700px 420px at 80% 10%, rgba(14,159,216,.55), transparent 65%)",
+          }}
         />
         <div className="relative">
-          <div className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-white/10 text-sm">
-              LiD
-            </span>
-            LiD Agenda
+          <div className="inline-flex rounded-2xl bg-white/95 px-5 py-3 shadow-xl shadow-lid-blue-dark/30">
+            <LidLogo height={44} priority />
           </div>
-          <p className="mt-10 max-w-md text-3xl font-semibold leading-snug">
-            Clarifiez vos priorités, protégez votre temps, mesurez votre charge.
+          <p className="mt-10 max-w-md font-display text-[34px] leading-[1.15] font-semibold xl:text-[40px]">
+            Bien planifier chaque journée, mieux réussir son année.
           </p>
-          <p className="mt-4 max-w-sm text-sm leading-relaxed text-white/65">
-            Quatre quadrants, une journée lisible : important, urgent, délégation
-            et bilan. Vos activités, objectifs et disponibilités au même endroit.
+          <p className="mt-4 max-w-md text-sm leading-relaxed text-white/75">
+            L&apos;agenda LiD réunit vos activités, vos objectifs et votre charge
+            dans un espace clair — inspiré de l&apos;agenda papier LiD.
           </p>
         </div>
-        <div className="relative grid max-w-md grid-cols-2 gap-3 text-xs text-white/70">
-          {[
-            ["#b72e63", "Important & urgent"],
-            ["#4672b9", "Important, pas urgent"],
-            ["#a66518", "Urgent, pas important"],
-            ["#287d70", "Ni l'un ni l'autre"],
-          ].map(([color, label]) => (
+
+        <div className="relative mt-10 grid max-w-lg gap-3">
+          {HIGHLIGHTS.map((item, index) => (
             <div
-              key={label}
-              className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-2"
+              key={item.title}
+              className="flex gap-3 rounded-xl border border-white/15 bg-white/10 p-3 backdrop-blur-sm"
             >
-              <span
-                className="h-2.5 w-2.5 rounded-full"
-                style={{ backgroundColor: color }}
-              />
-              {label}
+              <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white/15 text-[11px] font-bold">
+                {index + 1}
+              </span>
+              <div>
+                <p className="text-sm font-semibold">{item.title}</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-white/65">
+                  {item.text}
+                </p>
+              </div>
             </div>
           ))}
         </div>
+
+        <div className="relative mt-10 flex items-center justify-between text-[11px] text-white/55">
+          <span>LiD Label — Leader, investis pour le Développement</span>
+          <span>Cotonou · Bénin</span>
+        </div>
       </aside>
 
-      <main className="flex flex-1 items-center justify-center p-6">
-        <div className="w-full max-w-sm">
-          <div className="mb-8 lg:hidden">
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-lid-ink text-xs font-semibold text-white">
-              LiD
-            </span>
+      <main className="flex flex-1 items-center justify-center px-4 py-10 sm:px-8">
+        <div className="w-full max-w-md">
+          <div className="mb-8 flex flex-col items-center text-center lg:hidden">
+            <LidLogo height={54} priority />
+            <div className="lid-rule mt-4 w-16 rounded-full" />
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-          <p className="mt-1 text-sm text-black/50">{subtitle}</p>
-          <div className="mt-6">{children}</div>
-          <div className="mt-6 text-sm text-black/50">{footer}</div>
+
+          {eyebrow ? (
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-lid-blue">
+              {eyebrow}
+            </p>
+          ) : null}
+          <h1 className="mt-1 text-[30px] font-semibold leading-tight">{title}</h1>
+          <p className="mt-1.5 text-sm leading-relaxed text-lid-muted">{subtitle}</p>
+
+          <div className="lid-card lid-card-strong mt-7 p-5 sm:p-6">{children}</div>
+
+          <div className="mt-5 text-center text-sm text-lid-muted">{footer}</div>
+
+          <p className="mt-8 text-center text-[11px] leading-relaxed text-lid-muted/70">
+            En continuant, vous acceptez que vos données soient utilisées pour
+            faire fonctionner votre agenda personnel.{" "}
+            <Link href="/" className="underline hover:text-lid-ink">
+              En savoir plus
+            </Link>
+          </p>
         </div>
       </main>
     </div>

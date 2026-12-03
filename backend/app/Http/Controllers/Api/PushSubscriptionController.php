@@ -9,6 +9,14 @@ use Illuminate\Http\Request;
 
 class PushSubscriptionController extends Controller
 {
+    public function publicKey(): JsonResponse
+    {
+        return response()->json([
+            'public_key' => config('webpush.public_key'),
+            'configured' => filled(config('webpush.public_key')) && filled(config('webpush.private_key')),
+        ]);
+    }
+
     public function store(PushSubscriptionRequest $request): JsonResponse
     {
         $data = $request->validated();

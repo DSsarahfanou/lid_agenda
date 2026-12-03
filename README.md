@@ -260,11 +260,19 @@ Le conteneur exécute automatiquement `php artisan migrate --force` au démarrag
 2. Ajoutez la variable d'environnement de production :
 
    ```env
-   API_URL=https://votre-api.onrender.com
+   API_URL=https://lid-agenda-api.onrender.com
    ```
 
-3. Déployez. Le cookie `lid_token` passe automatiquement en `Secure`.
-4. Mettez à jour `FRONTEND_URL` et `CORS_ALLOWED_ORIGINS` côté Render avec l'URL
+   Sur Vercel, si `API_URL` est absent, invalide ou encore réglé sur
+   `localhost`, le frontend retombe automatiquement sur l'API de production
+   ci-dessus. En local, il utilise `http://127.0.0.1:8000`.
+
+3. Déployez. **Toute modification de variable d'environnement exige un nouveau
+   déploiement** (Vercel ne met pas à jour une version déjà construite).
+4. Vérifiez `https://votre-front.vercel.app/api/health` : la réponse doit
+   indiquer `api.reachable: true` et `api.status: 200`.
+5. Le cookie `lid_token` passe automatiquement en `Secure`.
+6. Mettez à jour `FRONTEND_URL` et `CORS_ALLOWED_ORIGINS` côté Render avec l'URL
    Vercel, puis redéployez l'API.
 
 ### Liste de contrôle

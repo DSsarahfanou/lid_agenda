@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
-import { API_URL } from "@/lib/config";
+import { apiUnavailable, fetchApi } from "@/lib/upstream";
 
 export async function GET() {
-  const upstream = await fetch(`${API_URL}/api/v1/auth/google/redirect`, {
+  const upstream = await fetchApi("/api/v1/auth/google/redirect", {
     headers: { Accept: "application/json" },
-    cache: "no-store",
   });
+
+  if (!upstream) return apiUnavailable();
 
   const payload = await upstream.json().catch(() => ({}));
 

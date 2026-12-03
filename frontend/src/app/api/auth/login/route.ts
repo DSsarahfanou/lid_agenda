@@ -1,16 +1,18 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { API_URL, COOKIE_MAX_AGE, TOKEN_COOKIE, isProd } from "@/lib/config";
+import { COOKIE_MAX_AGE, TOKEN_COOKIE, isProd } from "@/lib/config";
+import { apiUnavailable, fetchApi } from "@/lib/upstream";
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));
 
-  const upstream = await fetch(`${API_URL}/api/v1/auth/login`, {
+  const upstream = await fetchApi("/api/v1/auth/login", {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify(body),
-    cache: "no-store",
   });
+
+  if (!upstream) return apiUnavailable();
 
   const payload = await upstream.json().catch(() => ({}));
 

@@ -240,7 +240,8 @@ Le fichier `render.yaml` décrit la base PostgreSQL et le service web Docker.
 1. Poussez le dépôt sur GitHub.
 2. Dans Render : **New → Blueprint**, sélectionnez le dépôt.
 3. Renseignez les variables marquées `sync: false` :
-   `APP_URL`, `FRONTEND_URL`, `CORS_ALLOWED_ORIGINS`, `VAPID_SUBJECT`,
+   `APP_URL`, `FRONTEND_URL`, `CORS_ALLOWED_ORIGINS`, `GOOGLE_CLIENT_ID`,
+   `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `VAPID_SUBJECT`,
    `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `CRON_SECRET`.
 4. Après le premier déploiement, remplacez `APP_URL` et `FRONTEND_URL` par les
    URL réelles Render/Vercel, puis redéployez.
@@ -274,6 +275,25 @@ Le conteneur exécute automatiquement `php artisan migrate --force` au démarrag
 5. Le cookie `lid_token` passe automatiquement en `Secure`.
 6. Mettez à jour `FRONTEND_URL` et `CORS_ALLOWED_ORIGINS` côté Render avec l'URL
    Vercel, puis redéployez l'API.
+
+### Dépannage production
+
+- **`/api/auth/login` renvoie 500 sur Vercel** : l'API n'est pas joignable depuis
+  la fonction serveur. Ouvrez `https://votre-front.vercel.app/api/health` :
+  - `api.reachable: false` avec `configured: false` : aucune `API_URL` n'est
+    définie sur Vercel. Le fallback de production devrait prendre le relais ;
+    vérifiez que le déploiement contient bien la dernière version.
+  - `api.reachable: false` avec une mauvaise `url` : corrigez `API_URL` dans
+    **Vercel → Settings → Environment Variables**, puis **redéployez**.
+- **Les variables de `backend/.env` n'affectent pas Render.** Render utilise
+  uniquement les variables définies dans son tableau de bord (ou `render.yaml`).
+  Toute modification dans Render exige un redéploiement du service.
+- **Google renvoie 503 en production** : `GOOGLE_CLIENT_ID`,
+  `GOOGLE_CLIENT_SECRET` et `GOOGLE_REDIRECT_URI` doivent être renseignés dans
+  Render, et l'URI de redirection doit être autorisée dans Google Cloud Console.
+- **Premier accès en production** : la base Render est vide. Créez le premier
+  compte via l'écran d'inscription ; le compte de démonstration local n'existe
+  pas automatiquement en production.
 
 ### Liste de contrôle
 
